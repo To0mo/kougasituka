@@ -1,0 +1,2896 @@
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Waifu2x Ultra Studio — 次世代ハイブリッド画像高画質化</title>
+  <style>
+    :root {
+      --bg: #090b10;
+      --surface: #111520;
+      --surface-2: #171c2b;
+      --surface-3: #1e2538;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #eef2ff;
+      --text-dim: #94a3b8;
+      --accent: #6366f1;
+      --accent-2: #22d3ee;
+      --accent-glow: rgba(99, 102, 241, 0.35);
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --radius: 12px;
+      --radius-sm: 8px;
+      --font: "Inter", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      line-height: 1.5;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Layout */
+    .app {
+      display: grid;
+      grid-template-rows: 54px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      background: linear-gradient(180deg, #131826 0%, #0f131f 100%);
+      border-bottom: 1px solid var(--border);
+      z-index: 20;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .brand-badge {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.06em;
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .topbar-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-dim);
+      font-size: 12px;
+      overflow: hidden;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+    }
+
+    .pill-dot.busy {
+      background: var(--warn);
+      box-shadow: 0 0 8px var(--warn);
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      height: calc(100vh - 54px);
+      overflow: hidden;
+    }
+
+    /* Viewport */
+    .viewport-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.06), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(34, 211, 238, 0.05), transparent 45%),
+        #07090d;
+      overflow: hidden;
+    }
+
+    .viewport-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: rgba(17, 21, 32, 0.8);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .seg-btn {
+      background: var(--surface-2);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+
+    .seg-btn.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.25), rgba(34, 211, 238, 0.18));
+      color: #fff;
+      border-color: rgba(99, 102, 241, 0.6);
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.2);
+    }
+
+    .canvas-stage {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      cursor: grab;
+      /* Checkerboard for transparency */
+      background-image:
+        linear-gradient(45deg, #121622 25%, transparent 25%),
+        linear-gradient(-45deg, #121622 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #121622 75%),
+        linear-gradient(-45deg, transparent 75%, #121622 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      background-color: #0d1018;
+    }
+
+    .canvas-stage:active {
+      cursor: grabbing;
+    }
+
+    .stage-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .stage-canvas {
+      position: absolute;
+      transform-origin: center center;
+      image-rendering: auto;
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .stage-canvas.pixelated {
+      image-rendering: pixelated;
+    }
+
+    /* Split Slider */
+    .split-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: linear-gradient(180deg, var(--accent-2), var(--accent));
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.7);
+      z-index: 8;
+      cursor: ew-resize;
+      pointer-events: auto;
+    }
+
+    .split-handle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #141927;
+      border: 2px solid var(--accent-2);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+    }
+
+    .compare-label {
+      position: absolute;
+      top: 14px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      background: rgba(9, 11, 16, 0.78);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-strong);
+      z-index: 7;
+      pointer-events: none;
+    }
+
+    .compare-label.left { left: 14px; color: #cbd5e1; }
+    .compare-label.right { right: 14px; color: var(--accent-2); border-color: rgba(34, 211, 238, 0.4); }
+
+    /* Dropzone overlay */
+    .empty-dropzone {
+      position: absolute;
+      inset: 28px;
+      border: 2px dashed rgba(99, 102, 241, 0.35);
+      border-radius: 18px;
+      background: rgba(15, 19, 31, 0.75);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      gap: 14px;
+      z-index: 12;
+      transition: all 0.2s ease;
+    }
+
+    .empty-dropzone.dragover,
+    .canvas-stage.dragover .empty-dropzone {
+      border-color: var(--accent-2);
+      background: rgba(20, 28, 48, 0.9);
+      transform: scale(0.99);
+    }
+
+    .drop-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(34, 211, 238, 0.22));
+      border: 1px solid rgba(99, 102, 241, 0.4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+
+    .drop-title {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .drop-sub {
+      color: var(--text-dim);
+      max-width: 440px;
+      font-size: 12.5px;
+    }
+
+    .drop-buttons {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    /* Progress overlay */
+    .progress-overlay {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(440px, calc(100% - 36px));
+      background: rgba(14, 18, 29, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(99, 102, 241, 0.45);
+      border-radius: 12px;
+      padding: 12px 16px;
+      z-index: 15;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+
+    .progress-overlay.active {
+      display: block;
+    }
+
+    .progress-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.12s linear;
+    }
+
+    /* Sidebar Controls */
+    .sidebar {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .sidebar-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .sidebar-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .preset-btn {
+      text-align: left;
+      padding: 8px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--border-strong);
+      background: #232b42;
+    }
+
+    .preset-btn.active {
+      border-color: var(--accent-2);
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.22), rgba(34, 211, 238, 0.14));
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.14);
+    }
+
+    .preset-name {
+      font-size: 12px;
+      font-weight: 700;
+      display: block;
+    }
+
+    .preset-desc {
+      font-size: 10.5px;
+      color: var(--text-dim);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Form Controls */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .field-val {
+      color: var(--accent-2);
+      font-variant-numeric: tabular-nums;
+      font-size: 11.5px;
+    }
+
+    select.select {
+      width: 100%;
+      background: var(--surface-3);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+    }
+
+    select.select:focus {
+      border-color: var(--accent-2);
+    }
+
+    .scale-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .scale-btn {
+      padding: 7px 0;
+      border-radius: var(--radius-sm);
+      background: var(--surface-3);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .scale-btn.active {
+      background: linear-gradient(135deg, var(--accent), #4f46e5);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.25);
+      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.35);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: #283149;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      border: 2px solid #fff;
+      box-shadow: 0 0 8px rgba(34, 211, 238, 0.6);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 2px 0;
+    }
+
+    .switch {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      display: inline-block;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-switch {
+      position: absolute;
+      inset: 0;
+      background: #283149;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .slider-switch::before {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+
+    .switch input:checked + .slider-switch {
+      background: var(--accent);
+    }
+
+    .switch input:checked + .slider-switch::before {
+      transform: translateX(16px);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-3);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #273049;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #06b6d4);
+      border-color: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(99, 102, 241, 0.35);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .sidebar-footer {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      background: #0e121c;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .export-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .hint-box {
+      font-size: 11px;
+      color: var(--text-dim);
+      background: rgba(99, 102, 241, 0.08);
+      border: 1px solid rgba(99, 102, 241, 0.22);
+      border-radius: 8px;
+      padding: 8px 10px;
+      line-height: 1.45;
+    }
+
+    .hidden-input {
+      display: none;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      html, body {
+        overflow: auto;
+      }
+      .app {
+        height: auto;
+        min-height: 100vh;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: 58vh auto;
+        height: auto;
+        overflow: visible;
+      }
+      .sidebar {
+        border-left: none;
+        border-top: 1px solid var(--border);
+      }
+      .topbar-info {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span>✨ Waifu2x Ultra Studio</span>
+        <span class="brand-badge">WEBGL2 + AI HYBRID</span>
+      </div>
+      <div class="topbar-info">
+        <div class="pill">
+          <span class="pill-dot" id="statusDot"></span>
+          <span id="statusText">待機中 — 画像を読み込んでください</span>
+        </div>
+        <div class="pill" id="dimInfo">解像度: —</div>
+        <div class="pill" id="perfInfo">処理時間: —</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn" id="btnOpenFile">📂 画像を開く</button>
+        <button class="btn" id="btnSample">🎨 サンプル画像</button>
+        <input type="file" id="fileInput" class="hidden-input" accept="image/*" />
+      </div>
+    </header>
+
+    <!-- Workspace -->
+    <main class="workspace">
+      <!-- Viewport -->
+      <section class="viewport-wrap">
+        <div class="viewport-toolbar">
+          <div class="tool-group">
+            <button class="seg-btn active" data-view="split">◧ スワイプ比較</button>
+            <button class="seg-btn" data-view="after">✨ 処理後のみ</button>
+            <button class="seg-btn" data-view="before">🖼️ 元画像のみ</button>
+          </div>
+          <div class="tool-group">
+            <button class="seg-btn" id="btnZoomOut">－</button>
+            <button class="seg-btn" id="btnZoomFit">フィット</button>
+            <button class="seg-btn" id="btnZoom100">100%</button>
+            <button class="seg-btn" id="btnZoom200">200%</button>
+            <button class="seg-btn" id="btnZoomIn">＋</button>
+            <span style="font-size:11.5px; color:var(--text-dim); margin-left:4px;" id="zoomLabel">100%</span>
+          </div>
+          <div class="tool-group">
+            <label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:var(--text-dim); cursor:pointer;">
+              <input type="checkbox" id="chkBeforePixel" />
+              元画像をドット表示(比較用)
+            </label>
+          </div>
+        </div>
+
+        <div class="canvas-stage" id="canvasStage">
+          <!-- Before Canvas -->
+          <div class="stage-layer" id="beforeLayer">
+            <canvas id="beforeCanvas" class="stage-canvas"></canvas>
+          </div>
+
+          <!-- After Canvas -->
+          <div class="stage-layer" id="afterLayer">
+            <canvas id="afterCanvas" class="stage-canvas"></canvas>
+          </div>
+
+          <!-- Labels -->
+          <div class="compare-label left" id="labelBefore" style="display:none;">BEFORE (元画像)</div>
+          <div class="compare-label right" id="labelAfter" style="display:none;">AFTER (Ultra高画質化)</div>
+
+          <!-- Split Handle -->
+          <div class="split-divider" id="splitDivider" style="display:none; left:50%;">
+            <div class="split-handle">↔</div>
+          </div>
+
+          <!-- Dropzone -->
+          <div class="empty-dropzone" id="emptyDropzone">
+            <div class="drop-icon">🖼️</div>
+            <div class="drop-title">画像をドラッグ＆ドロップ、または Ctrl+V で貼り付け</div>
+            <div class="drop-sub">
+              Waifu2xを超える<strong>8パス WebGL2 浮動小数点(RGBA16F)超解像パイプライン</strong>と、
+              <strong>AI深層学習(ESRGAN)</strong>のハイブリッド処理で、イラストも写真も驚くほど綺麗に高画質化します。
+            </div>
+            <div class="drop-buttons">
+              <button class="btn btn-primary" id="btnDropSelect">📂 ファイルを選択</button>
+              <button class="btn" id="btnDropSample">🎨 内蔵テスト画像で今すぐ試す</button>
+            </div>
+          </div>
+
+          <!-- AI / Processing Progress -->
+          <div class="progress-overlay" id="progressOverlay">
+            <div class="progress-head">
+              <span id="progressTitle">処理中...</span>
+              <span id="progressPct">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="progressFill"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px;">
+              <span style="font-size:11px; color:var(--text-dim);" id="progressSub">準備しています...</span>
+              <button class="btn btn-danger" id="btnCancelAI" style="padding:4px 10px; font-size:11px; display:none;">中断</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sidebar Controls -->
+      <aside class="sidebar">
+        <div class="sidebar-scroll">
+          <!-- Presets -->
+          <div class="card">
+            <div class="card-title">
+              <span>🎯 用途別プリセット</span>
+              <button class="seg-btn" id="btnResetParams" style="padding:2px 7px; font-size:10px;">初期化</button>
+            </div>
+            <div class="preset-grid">
+              <button class="preset-btn active" data-preset="anime">
+                <span class="preset-name">🎨 アニメ・イラスト極</span>
+                <span class="preset-desc">くっきり主線＋滑らか塗り</span>
+              </button>
+              <button class="preset-btn" data-preset="jpeg">
+                <span class="preset-name">🧹 低画質JPEG救済</span>
+                <span class="preset-desc">強力ノイズ/色滲み除去</span>
+              </button>
+              <button class="preset-btn" data-preset="hybrid">
+                <span class="preset-name">⚡ AIハイブリッド最強</span>
+                <span class="preset-desc">前処理→ESRGAN→極仕上げ</span>
+              </button>
+              <button class="preset-btn" data-preset="photo">
+                <span class="preset-name">📷 実写・写真 AI</span>
+                <span class="preset-desc">AIテクスチャ復元＋CAS</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Engine & Scale -->
+          <div class="card">
+            <div class="card-title"><span>⚙️ エンジン・拡大倍率</span></div>
+            <div class="field">
+              <label class="field-label">超解像エンジン</label>
+              <select class="select" id="engineSelect">
+                <option value="webgl">WebGL2 極パイプライン (超高速・オフライン・イラスト特化)</option>
+                <option value="hybrid_med">ハイブリッド極 (WebGL前処理 + AI ESRGAN-Medium + 極仕上げ)</option>
+                <option value="hybrid_thick">ハイブリッド最高峰 (WebGL前処理 + AI ESRGAN-Thick + 極仕上げ)</option>
+                <option value="ai_med">AI単体 (ESRGAN-Medium)</option>
+                <option value="ai_thick">AI単体 (ESRGAN-Thick 最高精度・低速)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>拡大倍率</span>
+                <span class="field-val" id="scaleTargetLabel">2x</span>
+              </label>
+              <div class="scale-row">
+                <button class="scale-btn" data-scale="1">1x (等倍)</button>
+                <button class="scale-btn active" data-scale="2">2x</button>
+                <button class="scale-btn" data-scale="3">3x</button>
+                <button class="scale-btn" data-scale="4">4x</button>
+              </div>
+            </div>
+
+            <div class="hint-box" id="engineHint">
+              <strong>WebGL2 極パイプライン</strong>：YCbCrクロマ修復・構造テンソル方向性補間・ライン細線化・2段階超解像・FidelityFX CAS を GPU で瞬時に実行します。
+            </div>
+          </div>
+
+          <!-- Denoise & Cleanup -->
+          <div class="card">
+            <div class="card-title"><span>🧼 ノイズ除去・劣化修復</span></div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>エッジ保存デノイズ (Waifu2x風ノイズ除去)</span>
+                <span class="field-val" id="valDenoise">35%</span>
+              </label>
+              <input type="range" id="rngDenoise" min="0" max="100" value="35" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>JPEGブロック＆モスキート修復</span>
+                <span class="field-val" id="valDeblock">25%</span>
+              </label>
+              <input type="range" id="rngDeblock" min="0" max="100" value="25" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>色滲み補正 (クロマエッジ整合)</span>
+                <span class="field-val" id="valChroma">65%</span>
+              </label>
+              <input type="range" id="rngChroma" min="0" max="100" value="65" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>バンディング除去 (グラデーション滑らか化)</span>
+                <span class="field-val" id="valDeband">40%</span>
+              </label>
+              <input type="range" id="rngDeband" min="0" max="100" value="40" />
+            </div>
+          </div>
+
+          <!-- Detail & Line Reconstruction -->
+          <div class="card">
+            <div class="card-title"><span>✒️ 輪郭再構成・解像感マスタリング</span></div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>主線引き締め / 細線化 (Line Thinning)</span>
+                <span class="field-val" id="valLineThin">48%</span>
+              </label>
+              <input type="range" id="rngLineThin" min="0" max="100" value="48" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>ボケ除去 (勾配デブラー)</span>
+                <span class="field-val" id="valDeblur">45%</span>
+              </label>
+              <input type="range" id="rngDeblur" min="0" max="100" value="45" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>ディテール復元 (マルチスケール残差強調)</span>
+                <span class="field-val" id="valDetail">50%</span>
+              </label>
+              <input type="range" id="rngDetail" min="0" max="100" value="50" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>FidelityFX CAS シャープネス (リンギング無し)</span>
+                <span class="field-val" id="valCAS">60%</span>
+              </label>
+              <input type="range" id="rngCAS" min="0" max="100" value="60" />
+            </div>
+
+            <div class="toggle-row">
+              <span>方向性エッジ補間 (斜め線ジャギー消去)</span>
+              <label class="switch">
+                <input type="checkbox" id="chkEEDI" checked />
+                <span class="slider-switch"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Color Mastering -->
+          <div class="card">
+            <div class="card-title"><span>🌈 色彩・質感マスタリング</span></div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>明瞭度 (Clarity / 立体感)</span>
+                <span class="field-val" id="valClarity">15%</span>
+              </label>
+              <input type="range" id="rngClarity" min="0" max="100" value="15" />
+            </div>
+
+            <div class="field">
+              <label class="field-label">
+                <span>自然な鮮やかさ (Vibrance)</span>
+                <span class="field-val" id="valVibrance">12%</span>
+              </label>
+              <input type="range" id="rngVibrance" min="-30" max="60" value="12" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="sidebar-footer">
+          <button class="btn btn-primary" id="btnProcess" disabled style="width:100%; padding:10px; font-size:13px;">
+            ✨ 高画質化を実行 / 再処理
+          </button>
+          <div class="export-row">
+            <select class="select" id="exportFormat">
+              <option value="image/png">PNG (無劣化・透過保持)</option>
+              <option value="image/webp">WebP (高画質・軽量)</option>
+              <option value="image/jpeg">JPEG (95%高品質)</option>
+            </select>
+            <button class="btn" id="btnDownload" disabled>💾 保存する</button>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================================
+       * 1. STATE & UI ELEMENTS
+       * ========================================================================= */
+      const state = {
+        sourceImage: null,
+        sourceCanvas: null,
+        hasAlpha: false,
+        fileName: "image",
+        scale: 2,
+        engine: "webgl", // webgl | hybrid_med | hybrid_thick | ai_med | ai_thick
+        viewMode: "split", // split | after | before
+        splitPos: 0.5,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        isProcessing: false,
+        aiBaseCanvas: null, // caches AI upscaled RGB canvas to allow instant post-tweaks
+        aiCacheKey: "",
+        abortController: null,
+        params: {
+          denoise: 35,
+          deblock: 25,
+          chroma: 65,
+          deband: 40,
+          lineThin: 48,
+          deblur: 45,
+          detail: 50,
+          cas: 60,
+          eedi: true,
+          clarity: 15,
+          vibrance: 12,
+        }
+      };
+
+      const PRESETS = {
+        anime: {
+          engine: "webgl",
+          denoise: 35, deblock: 25, chroma: 65, deband: 40,
+          lineThin: 48, deblur: 45, detail: 50, cas: 60,
+          eedi: true, clarity: 15, vibrance: 12
+        },
+        jpeg: {
+          engine: "webgl",
+          denoise: 78, deblock: 85, chroma: 90, deband: 65,
+          lineThin: 55, deblur: 60, detail: 45, cas: 62,
+          eedi: true, clarity: 18, vibrance: 10
+        },
+        hybrid: {
+          engine: "hybrid_med",
+          denoise: 30, deblock: 25, chroma: 60, deband: 35,
+          lineThin: 36, deblur: 32, detail: 45, cas: 55,
+          eedi: true, clarity: 15, vibrance: 12
+        },
+        photo: {
+          engine: "hybrid_med",
+          denoise: 22, deblock: 15, chroma: 40, deband: 20,
+          lineThin: 0, deblur: 20, detail: 52, cas: 58,
+          eedi: false, clarity: 22, vibrance: 14
+        }
+      };
+
+      const el = {
+        statusDot: document.getElementById("statusDot"),
+        statusText: document.getElementById("statusText"),
+        dimInfo: document.getElementById("dimInfo"),
+        perfInfo: document.getElementById("perfInfo"),
+        fileInput: document.getElementById("fileInput"),
+        btnOpenFile: document.getElementById("btnOpenFile"),
+        btnSample: document.getElementById("btnSample"),
+        btnDropSelect: document.getElementById("btnDropSelect"),
+        btnDropSample: document.getElementById("btnDropSample"),
+        emptyDropzone: document.getElementById("emptyDropzone"),
+        canvasStage: document.getElementById("canvasStage"),
+        beforeCanvas: document.getElementById("beforeCanvas"),
+        afterCanvas: document.getElementById("afterCanvas"),
+        beforeLayer: document.getElementById("beforeLayer"),
+        afterLayer: document.getElementById("afterLayer"),
+        splitDivider: document.getElementById("splitDivider"),
+        labelBefore: document.getElementById("labelBefore"),
+        labelAfter: document.getElementById("labelAfter"),
+        zoomLabel: document.getElementById("zoomLabel"),
+        chkBeforePixel: document.getElementById("chkBeforePixel"),
+        progressOverlay: document.getElementById("progressOverlay"),
+        progressTitle: document.getElementById("progressTitle"),
+        progressPct: document.getElementById("progressPct"),
+        progressFill: document.getElementById("progressFill"),
+        progressSub: document.getElementById("progressSub"),
+        btnCancelAI: document.getElementById("btnCancelAI"),
+        engineSelect: document.getElementById("engineSelect"),
+        engineHint: document.getElementById("engineHint"),
+        scaleTargetLabel: document.getElementById("scaleTargetLabel"),
+        btnProcess: document.getElementById("btnProcess"),
+        btnDownload: document.getElementById("btnDownload"),
+        exportFormat: document.getElementById("exportFormat"),
+        btnResetParams: document.getElementById("btnResetParams"),
+        // Sliders
+        rngDenoise: document.getElementById("rngDenoise"),
+        rngDeblock: document.getElementById("rngDeblock"),
+        rngChroma: document.getElementById("rngChroma"),
+        rngDeband: document.getElementById("rngDeband"),
+        rngLineThin: document.getElementById("rngLineThin"),
+        rngDeblur: document.getElementById("rngDeblur"),
+        rngDetail: document.getElementById("rngDetail"),
+        rngCAS: document.getElementById("rngCAS"),
+        chkEEDI: document.getElementById("chkEEDI"),
+        rngClarity: document.getElementById("rngClarity"),
+        rngVibrance: document.getElementById("rngVibrance"),
+        // Value labels
+        valDenoise: document.getElementById("valDenoise"),
+        valDeblock: document.getElementById("valDeblock"),
+        valChroma: document.getElementById("valChroma"),
+        valDeband: document.getElementById("valDeband"),
+        valLineThin: document.getElementById("valLineThin"),
+        valDeblur: document.getElementById("valDeblur"),
+        valDetail: document.getElementById("valDetail"),
+        valCAS: document.getElementById("valCAS"),
+        valClarity: document.getElementById("valClarity"),
+        valVibrance: document.getElementById("valVibrance"),
+      };
+
+      function setStatus(text, busy = false) {
+        el.statusText.textContent = text;
+        el.statusDot.classList.toggle("busy", busy);
+      }
+
+      function showProgress(title, sub, pct, showCancel = false) {
+        el.progressOverlay.classList.add("active");
+        el.progressTitle.textContent = title;
+        el.progressSub.textContent = sub;
+        const p = Math.max(0, Math.min(100, Math.round(pct)));
+        el.progressPct.textContent = p + "%";
+        el.progressFill.style.width = p + "%";
+        el.btnCancelAI.style.display = showCancel ? "inline-flex" : "none";
+      }
+
+      function hideProgress() {
+        el.progressOverlay.classList.remove("active");
+      }
+
+      /* =========================================================================
+       * 2. WEBGL2 MULTI-PASS FLOATING-POINT SUPER-RESOLUTION ENGINE
+       * ========================================================================= */
+      class WebGL2SuperResEngine {
+        constructor() {
+          this.canvas = document.createElement("canvas");
+          this.gl = this.canvas.getContext("webgl2", {
+            alpha: true,
+            premultipliedAlpha: false,
+            preserveDrawingBuffer: true,
+            antialias: false,
+            powerPreference: "high-performance"
+          });
+          if (!this.gl) {
+            throw new Error("このブラウザはWebGL2に対応していません。");
+          }
+          const gl = this.gl;
+          this.extColorFloat = gl.getExtension("EXT_color_buffer_float");
+          this.extColorHalfFloat = gl.getExtension("EXT_color_buffer_half_float");
+          this.extFloatLinear = gl.getExtension("OES_texture_float_linear");
+          this.maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+
+          this.useFloat16 = Boolean(this.extColorFloat || this.extColorHalfFloat);
+          this.programs = {};
+          this.vao = this._createQuadVAO();
+          this._compileAllShaders();
+        }
+
+        _createQuadVAO() {
+          const gl = this.gl;
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+            -1, -1,  1, -1, -1,  1,
+            -1,  1,  1, -1,  1,  1
+          ]), gl.STATIC_DRAW);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+          gl.bindVertexArray(null);
+          return vao;
+        }
+
+        _compileProgram(fragSrc) {
+          const gl = this.gl;
+          const vertSrc = `#version 300 es
+            layout(location=0) in vec2 aPos;
+            out vec2 vUv;
+            void main() {
+              vUv = aPos * 0.5 + 0.5;
+              gl_Position = vec4(aPos, 0.0, 1.0);
+            }`;
+          const vs = gl.createShader(gl.VERTEX_SHADER);
+          gl.shaderSource(vs, vertSrc);
+          gl.compileShader(vs);
+          if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+            throw new Error("VS Error: " + gl.getShaderInfoLog(vs));
+          }
+          const fs = gl.createShader(gl.FRAGMENT_SHADER);
+          gl.shaderSource(fs, fragSrc);
+          gl.compileShader(fs);
+          if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+            throw new Error("FS Error: " + gl.getShaderInfoLog(fs) + "\n" + fragSrc);
+          }
+          const prog = gl.createProgram();
+          gl.attachShader(prog, vs);
+          gl.attachShader(prog, fs);
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            throw new Error("Link Error: " + gl.getProgramInfoLog(prog));
+          }
+          gl.deleteShader(vs);
+          gl.deleteShader(fs);
+          return prog;
+        }
+
+        _createFBO(w, h, linear = true) {
+          const gl = this.gl;
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          const filt = linear ? gl.LINEAR : gl.NEAREST;
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filt);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filt);
+
+          if (this.useFloat16) {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null);
+          } else {
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          }
+
+          const fbo = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+
+          if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+            // Fallback to RGBA8 if RGBA16F fails
+            this.useFloat16 = false;
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.bindTexture(gl.TEXTURE_2D, null);
+          return { fbo, tex, w, h };
+        }
+
+        _deleteFBO(target) {
+          if (!target) return;
+          const gl = this.gl;
+          gl.deleteFramebuffer(target.fbo);
+          gl.deleteTexture(target.tex);
+        }
+
+        _createInputTexture(sourceCanvas) {
+          const gl = this.gl;
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sourceCanvas);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.bindTexture(gl.TEXTURE_2D, null);
+          return { tex, w: sourceCanvas.width, h: sourceCanvas.height };
+        }
+
+        _runPass(progName, targetFBO, w, h, textures, uniforms = {}) {
+          const gl = this.gl;
+          const prog = this.programs[progName];
+          gl.useProgram(prog);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, targetFBO ? targetFBO.fbo : null);
+          gl.viewport(0, 0, w, h);
+
+          textures.forEach((tex, idx) => {
+            gl.activeTexture(gl.TEXTURE0 + idx);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            const loc = gl.getUniformLocation(prog, idx === 0 ? "uTex" : `uTex${idx}`);
+            if (loc) gl.uniform1i(loc, idx);
+          });
+
+          for (const [k, v] of Object.entries(uniforms)) {
+            const loc = gl.getUniformLocation(prog, k);
+            if (!loc) continue;
+            if (Array.isArray(v)) {
+              if (v.length === 2) gl.uniform2f(loc, v[0], v[1]);
+              else if (v.length === 3) gl.uniform3f(loc, v[0], v[1], v[2]);
+              else if (v.length === 4) gl.uniform4f(loc, v[0], v[1], v[2], v[3]);
+            } else {
+              gl.uniform1f(loc, v);
+            }
+          }
+
+          gl.bindVertexArray(this.vao);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+          gl.bindVertexArray(null);
+        }
+
+        _compileAllShaders() {
+          // Common YCbCr helpers (BT.709, Cb/Cr shifted to [0, 1] for RGBA8 safety as well as RGBA16F)
+          const YCBCR_GLSL = `
+            vec3 rgb2ycbcr(vec3 c) {
+              float y  =  0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+              float cb = -0.114572 * c.r - 0.385428 * c.g + 0.5 * c.b + 0.5;
+              float cr =  0.5 * c.r - 0.454153 * c.g - 0.045847 * c.b + 0.5;
+              return vec3(y, cb, cr);
+            }
+            vec3 ycbcr2rgb(vec3 ycc) {
+              float y = ycc.x;
+              float cb = ycc.y - 0.5;
+              float cr = ycc.z - 0.5;
+              float r = y + 1.5748 * cr;
+              float g = y - 0.187324 * cb - 0.468124 * cr;
+              float b = y + 1.8556 * cb;
+              return clamp(vec3(r, g, b), 0.0, 1.0);
+            }
+          `;
+
+          // PASS 1: YCbCr Conversion + Joint Bilateral Denoise + JPEG Deblock + Chroma Edge Fix
+          this.programs.preprocess = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;
+            uniform vec2 uTexel;
+            uniform vec2 uImgSize;
+            uniform float uDenoise;
+            uniform float uDeblock;
+            uniform float uChroma;
+            ${YCBCR_GLSL}
+
+            void main() {
+              vec4 centerRaw = texture(uTex, vUv);
+              vec3 centerYCC = rgb2ycbcr(centerRaw.rgb);
+
+              // If zero cleanup requested, still convert cleanly to YCbCr
+              if (uDenoise <= 0.001 && uDeblock <= 0.001 && uChroma <= 0.001) {
+                fragColor = vec4(centerYCC, centerRaw.a);
+                return;
+              }
+
+              // Edge-preserving Joint Bilateral Filter
+              float sigmaY = mix(0.012, 0.115, uDenoise * uDenoise);
+              float sigmaChromaGuide = mix(0.08, 0.022, uChroma);
+              float inv2SigmaY = 1.0 / (2.0 * sigmaY * sigmaY);
+              float inv2SigmaC = 1.0 / (2.0 * sigmaChromaGuide * sigmaChromaGuide);
+
+              float sumY = 0.0;
+              float wSumY = 0.0;
+              vec2 sumC = vec2(0.0);
+              float wSumC = 0.0;
+
+              // 5x5 multi-radius bilateral kernel
+              float stepScale = mix(1.0, 1.35, uDenoise);
+              for (int j = -2; j <= 2; j++) {
+                for (int i = -2; i <= 2; i++) {
+                  vec2 offset = vec2(float(i), float(j)) * uTexel * stepScale;
+                  vec4 sRaw = texture(uTex, vUv + offset);
+                  // Ignore transparent pixels during color filtering to avoid dark fringes
+                  float alphaW = mix(0.05, 1.0, smoothstep(0.02, 0.25, sRaw.a));
+                  vec3 sYCC = rgb2ycbcr(sRaw.rgb);
+
+                  float dist2 = float(i * i + j * j);
+                  float wSpatial = exp(-dist2 / 4.5);
+
+                  float dY = sYCC.x - centerYCC.x;
+                  float wRangeY = exp(-(dY * dY) * inv2SigmaY);
+                  float wY = wSpatial * wRangeY * alphaW;
+                  sumY += sYCC.x * wY;
+                  wSumY += wY;
+
+                  // Guided Chroma Upsampling: chroma follows luma similarity tightly
+                  float dC = length(sYCC.yz - centerYCC.yz) * 0.35;
+                  float wGuideC = exp(-(dY * dY) * inv2SigmaC - dC * dC * 12.0);
+                  float wC = wSpatial * wGuideC * alphaW;
+                  sumC += sYCC.yz * wC;
+                  wSumC += wC;
+                }
+              }
+
+              float cleanY = (wSumY > 0.0001) ? (sumY / wSumY) : centerYCC.x;
+              vec2 cleanC = (wSumC > 0.0001) ? (sumC / wSumC) : centerYCC.yz;
+
+              float finalY = mix(centerYCC.x, cleanY, clamp(uDenoise * 1.15, 0.0, 1.0));
+              vec2 finalC = mix(centerYCC.yz, cleanC, clamp(max(uChroma, uDenoise * 0.8), 0.0, 1.0));
+
+              // JPEG 8x8 Block Boundary Deblocking
+              if (uDeblock > 0.01) {
+                vec2 pxCoord = vUv * uImgSize;
+                vec2 mod8 = mod(pxCoord, 8.0);
+                float nearX = smoothstep(1.6, 0.0, min(mod8.x, 8.0 - mod8.x));
+                float nearY = smoothstep(1.6, 0.0, min(mod8.y, 8.0 - mod8.y));
+                float blockMask = max(nearX, nearY);
+                if (blockMask > 0.01) {
+                  vec3 nL = rgb2ycbcr(texture(uTex, vUv - vec2(uTexel.x * 1.5, 0.0)).rgb);
+                  vec3 nR = rgb2ycbcr(texture(uTex, vUv + vec2(uTexel.x * 1.5, 0.0)).rgb);
+                  vec3 nU = rgb2ycbcr(texture(uTex, vUv - vec2(0.0, uTexel.y * 1.5)).rgb);
+                  vec3 nD = rgb2ycbcr(texture(uTex, vUv + vec2(0.0, uTexel.y * 1.5)).rgb);
+                  vec3 avg4 = (nL + nR + nU + nD) * 0.25;
+                  float edgeGuard = exp(-abs(avg4.x - finalY) * 28.0);
+                  float amt = blockMask * edgeGuard * uDeblock * 0.85;
+                  finalY = mix(finalY, avg4.x, amt);
+                  finalC = mix(finalC, avg4.yz, amt * 0.8);
+                }
+              }
+
+              fragColor = vec4(finalY, finalC, centerRaw.a);
+            }
+          `);
+
+          // PASS 2A: Scharr 3x3 Gradient -> Raw Structure Tensor [Gx^2, Gx*Gy, Gy^2, Y]
+          this.programs.tensorRaw = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;
+            uniform vec2 uTexel;
+
+            float lum(vec2 uv) {
+              return texture(uTex, uv).x;
+            }
+
+            void main() {
+              float tl = lum(vUv + vec2(-uTexel.x,  uTexel.y));
+              float tc = lum(vUv + vec2( 0.0,       uTexel.y));
+              float tr = lum(vUv + vec2( uTexel.x,  uTexel.y));
+              float ml = lum(vUv + vec2(-uTexel.x,  0.0));
+              float mc = lum(vUv);
+              float mr = lum(vUv + vec2( uTexel.x,  0.0));
+              float bl = lum(vUv + vec2(-uTexel.x, -uTexel.y));
+              float bc = lum(vUv + vec2( 0.0,      -uTexel.y));
+              float br = lum(vUv + vec2( uTexel.x, -uTexel.y));
+
+              // Scharr operator (highly rotationally symmetric)
+              float gx = (3.0*tr + 10.0*mr + 3.0*br - 3.0*tl - 10.0*ml - 3.0*bl) / 16.0;
+              float gy = (3.0*tl + 10.0*tc + 3.0*tr - 3.0*bl - 10.0*bc - 3.0*br) / 16.0;
+
+              fragColor = vec4(gx * gx, gx * gy, gy * gy, mc);
+            }
+          `);
+
+          // PASS 2B: Smooth Structure Tensor & Eigen Decomposition -> [tx, ty, coherence, edgeStrength]
+          this.programs.tensorEigen = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;
+            uniform vec2 uTexel;
+
+            void main() {
+              vec3 J = vec3(0.0);
+              float wSum = 0.0;
+              for (int j = -1; j <= 1; j++) {
+                for (int i = -1; i <= 1; i++) {
+                  float w = (i == 0 && j == 0) ? 4.0 : ((i == 0 || j == 0) ? 2.0 : 1.0);
+                  J += texture(uTex, vUv + vec2(float(i), float(j)) * uTexel).xyz * w;
+                  wSum += w;
+                }
+              }
+              J /= wSum;
+
+              float jxx = J.x;
+              float jxy = J.y;
+              float jyy = J.z;
+
+              float trace = jxx + jyy;
+              float diff = jxx - jyy;
+              float disc = sqrt(max(0.0, diff * diff + 4.0 * jxy * jxy));
+              float lambda1 = 0.5 * (trace + disc);
+              float lambda2 = 0.5 * (trace - disc);
+
+              // Normal vector corresponds to lambda1; tangent is orthogonal
+              vec2 normal = vec2(jxy, lambda1 - jxx);
+              if (length(normal) < 1e-6) {
+                normal = vec2(lambda1 - jyy, jxy);
+              }
+              float nLen = length(normal);
+              normal = (nLen > 1e-6) ? (normal / nLen) : vec2(1.0, 0.0);
+              vec2 tangent = vec2(-normal.y, normal.x);
+
+              float coherence = (trace > 1e-5) ? clamp((lambda1 - lambda2) / (lambda1 + lambda2 + 1e-5), 0.0, 1.0) : 0.0;
+              float edgeStr = clamp(sqrt(lambda1) * 4.5, 0.0, 1.0);
+
+              // Encode tangent [-1,1] -> [0,1] for RGBA8 fallback compatibility
+              fragColor = vec4(tangent * 0.5 + 0.5, coherence, edgeStr);
+            }
+          `);
+
+          // PASS 3: Anime4K-Inspired Line Thinning & Gradient Push Deblur (in YCbCr)
+          this.programs.lineDeblur = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;   // YCbCrA
+            uniform sampler2D uTex1;  // Structure Tensor [tx, ty, coherence, edgeStr]
+            uniform vec2 uTexel;
+            uniform float uLineThin;
+            uniform float uDeblur;
+
+            void main() {
+              vec4 c = texture(uTex, vUv);
+              if (uLineThin <= 0.001 && uDeblur <= 0.001) {
+                fragColor = c;
+                return;
+              }
+
+              vec4 tensor = texture(uTex1, vUv);
+              vec2 tangent = tensor.xy * 2.0 - 1.0;
+              vec2 normal = vec2(-tangent.y, tangent.x);
+              float edgeStr = tensor.w;
+
+              // Sample along edge normal & 8-neighborhood
+              vec4 n1 = texture(uTex, vUv + normal * uTexel);
+              vec4 n2 = texture(uTex, vUv - normal * uTexel);
+              vec4 n3 = texture(uTex, vUv + normal * uTexel * 1.5);
+              vec4 n4 = texture(uTex, vUv - normal * uTexel * 1.5);
+
+              float y0 = c.x;
+              float minY = min(min(n1.x, n2.x), min(n3.x, n4.x));
+              float maxY = max(max(n1.x, n2.x), max(n3.x, n4.x));
+
+              // Local morphological kernel (DarkLines / ThinLines)
+              float tl = texture(uTex, vUv + vec2(-uTexel.x,  uTexel.y)).x;
+              float tc = texture(uTex, vUv + vec2( 0.0,       uTexel.y)).x;
+              float tr = texture(uTex, vUv + vec2( uTexel.x,  uTexel.y)).x;
+              float ml = texture(uTex, vUv + vec2(-uTexel.x,  0.0)).x;
+              float mr = texture(uTex, vUv + vec2( uTexel.x,  0.0)).x;
+              float bl = texture(uTex, vUv + vec2(-uTexel.x, -uTexel.y)).x;
+              float bc = texture(uTex, vUv + vec2( 0.0,      -uTexel.y)).x;
+              float br = texture(uTex, vUv + vec2( uTexel.x, -uTexel.y)).x;
+
+              float boxMin = min(min(min(tl, tc), min(tr, ml)), min(min(mr, bl), min(bc, br)));
+              float boxMax = max(max(max(tl, tc), max(tr, ml)), max(min(mr, bl), max(bc, br)));
+              float avgSurround = (tl + tc + tr + ml + mr + bl + bc + br) * 0.125;
+
+              // 1) Deblur: push pixel toward whichever extrema (min or max along normal) it is closer to
+              float distMin = abs(y0 - minY);
+              float distMax = abs(maxY - y0);
+              float deblurTarget = (distMin < distMax) ? minY : maxY;
+              float deblurMask = smoothstep(0.03, 0.35, edgeStr);
+              float yDeblur = mix(y0, deblurTarget, uDeblur * 0.42 * deblurMask);
+
+              // 2) Line Thinning & Darken: if pixel is part of a dark stroke, pull slightly toward local dark core
+              //    Only engage where there is a clear dark line depression
+              float lineDepression = clamp((avgSurround - yDeblur) * 3.5, 0.0, 1.0);
+              float darkTarget = min(yDeblur, boxMin);
+              // Slight inward pull for bright edge sides adjacent to a line
+              float brightSide = clamp((yDeblur - boxMin) * 2.2, 0.0, 1.0);
+              float yThinned = mix(yDeblur, darkTarget, uLineThin * 0.28 * lineDepression * deblurMask);
+              // Gentle crispness on line border
+              float borderPush = mix(yThinned, minY, uLineThin * 0.16 * (1.0 - lineDepression) * brightSide * deblurMask);
+
+              // Clamp within local physical bounds to eliminate artifacts
+              float finalY = clamp(borderPush, min(y0, boxMin) * 0.96, max(y0, boxMax));
+              fragColor = vec4(finalY, c.yzw);
+            }
+          `);
+
+          // PASS 4: Directional Edge-Directed Super-Resolution + Anti-Ringing Catmull-Rom
+          this.programs.upscale = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;   // Source YCbCrA
+            uniform sampler2D uTex1;  // Structure Tensor
+            uniform vec2 uSrcSize;
+            uniform float uEEDI;
+
+            vec4 sampleSrc(vec2 ij) {
+              vec2 uv = (ij + 0.5) / uSrcSize;
+              return texture(uTex, uv);
+            }
+
+            // Catmull-Rom cubic weight
+            float catmullWeight(float x) {
+              float ax = abs(x);
+              if (ax <= 1.0) return (1.5 * ax - 2.5) * ax * ax + 1.0;
+              if (ax < 2.0)  return ((-0.5 * ax + 2.5) * ax - 4.0) * ax + 2.0;
+              return 0.0;
+            }
+
+            void main() {
+              vec2 pos = vUv * uSrcSize - 0.5;
+              vec2 f = fract(pos);
+              vec2 base = floor(pos);
+
+              // 16-tap Catmull-Rom Bicubic with Anti-Ringing
+              vec4 min2x2 = vec4(1e9);
+              vec4 max2x2 = vec4(-1e9);
+              vec4 bicubic = vec4(0.0);
+              float wTotal = 0.0;
+
+              for (int j = -1; j <= 2; j++) {
+                float wy = catmullWeight(float(j) - f.y);
+                for (int i = -1; i <= 2; i++) {
+                  float wx = catmullWeight(float(i) - f.x);
+                  float w = wx * wy;
+                  vec4 s = sampleSrc(base + vec2(float(i), float(j)));
+                  bicubic += s * w;
+                  wTotal += w;
+                  if ((i == 0 || i == 1) && (j == 0 || j == 1)) {
+                    min2x2 = min(min2x2, s);
+                    max2x2 = max(max2x2, s);
+                  }
+                }
+              }
+              bicubic /= max(wTotal, 1e-5);
+              // Anti-ringing clamp (MadVR technique)
+              vec4 crispCubic = clamp(bicubic, min2x2, max2x2);
+
+              if (uEEDI < 0.5) {
+                fragColor = crispCubic;
+                return;
+              }
+
+              // Directional Edge-Directed Interpolation (EEDI-inspired)
+              vec4 t00 = texture(uTex1, (base + 0.5) / uSrcSize);
+              vec4 t10 = texture(uTex1, (base + vec2(1.5, 0.5)) / uSrcSize);
+              vec4 t01 = texture(uTex1, (base + vec2(0.5, 1.5)) / uSrcSize);
+              vec4 t11 = texture(uTex1, (base + vec2(1.5, 1.5)) / uSrcSize);
+
+              vec4 tensor = mix(mix(t00, t10, f.x), mix(t01, t11, f.x), f.y);
+              vec2 tangent = tensor.xy * 2.0 - 1.0;
+              float coherence = tensor.z;
+              float edgeStr = tensor.w;
+
+              // Ensure tangent sign consistency
+              float tLen = length(tangent);
+              tangent = (tLen > 1e-5) ? (tangent / tLen) : vec2(1.0, 0.0);
+
+              // Sample along the local edge tangent direction to eliminate staircase jaggies
+              vec2 stepUv = tangent / uSrcSize;
+              vec4 eM2 = texture(uTex, vUv - stepUv * 1.15);
+              vec4 eM1 = texture(uTex, vUv - stepUv * 0.45);
+              vec4 eP1 = texture(uTex, vUv + stepUv * 0.45);
+              vec4 eP2 = texture(uTex, vUv + stepUv * 1.15);
+
+              // Edge-aligned cubic-like blend along the contour
+              vec4 edgeInterp = (eM1 + eP1) * 0.58 - (eM2 + eP2) * 0.08;
+              edgeInterp = clamp(edgeInterp, min2x2, max2x2);
+
+              float eediMask = smoothstep(0.22, 0.82, coherence) * smoothstep(0.06, 0.35, edgeStr);
+              vec3 mergedYCC = mix(crispCubic.xyz, edgeInterp.xyz, eediMask * 0.68);
+              float mergedAlpha = mix(crispCubic.a, edgeInterp.a, eediMask * 0.45);
+
+              fragColor = vec4(mergedYCC, clamp(mergedAlpha, 0.0, 1.0));
+            }
+          `);
+
+          // PASS 5: Multi-Scale Residual Detail Reconstruction (CNN-inspired DoG + Anti-Halo)
+          this.programs.detail = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;
+            uniform vec2 uTexel;
+            uniform float uDetail;
+
+            void main() {
+              vec4 c = texture(uTex, vUv);
+              if (uDetail <= 0.001) {
+                fragColor = c;
+                return;
+              }
+
+              // Small blur (sigma ~ 0.9px)
+              vec2 d1 = uTexel;
+              float blurSmall = (
+                texture(uTex, vUv + vec2(-d1.x, -d1.y)).x * 1.0 +
+                texture(uTex, vUv + vec2( 0.0,  -d1.y)).x * 2.0 +
+                texture(uTex, vUv + vec2( d1.x, -d1.y)).x * 1.0 +
+                texture(uTex, vUv + vec2(-d1.x,  0.0)).x  * 2.0 +
+                c.x                                        * 4.0 +
+                texture(uTex, vUv + vec2( d1.x,  0.0)).x  * 2.0 +
+                texture(uTex, vUv + vec2(-d1.x,  d1.y)).x * 1.0 +
+                texture(uTex, vUv + vec2( 0.0,   d1.y)).x * 2.0 +
+                texture(uTex, vUv + vec2( d1.x,  d1.y)).x * 1.0
+              ) / 16.0;
+
+              // Medium blur (sigma ~ 2.1px)
+              vec2 d2 = uTexel * 2.2;
+              float blurMed = (
+                texture(uTex, vUv + vec2(-d2.x, -d2.y)).x * 1.0 +
+                texture(uTex, vUv + vec2( 0.0,  -d2.y)).x * 2.0 +
+                texture(uTex, vUv + vec2( d2.x, -d2.y)).x * 1.0 +
+                texture(uTex, vUv + vec2(-d2.x,  0.0)).x  * 2.0 +
+                c.x                                        * 4.0 +
+                texture(uTex, vUv + vec2( d2.x,  0.0)).x  * 2.0 +
+                texture(uTex, vUv + vec2(-d2.x,  d2.y)).x * 1.0 +
+                texture(uTex, vUv + vec2( 0.0,   d2.y)).x * 2.0 +
+                texture(uTex, vUv + vec2( d2.x,  d2.y)).x * 1.0
+              ) / 16.0;
+
+              float fineDetail = c.x - blurSmall;
+              float midDetail = blurSmall - blurMed;
+
+              // Noise gate: suppress amplification in near-flat noise areas
+              float activity = abs(fineDetail) + abs(midDetail);
+              float gate = smoothstep(0.004, 0.035, activity);
+
+              // Soft-clipping (tanh-like) to prevent ringing/halos on strong edges
+              float boost = (fineDetail * 0.72 + midDetail * 0.38) * (uDetail * 1.45) * gate;
+              boost = clamp(boost, -0.14, 0.14);
+
+              fragColor = vec4(clamp(c.x + boost, 0.0, 1.0), c.yzw);
+            }
+          `);
+
+          // PASS 6: AMD FidelityFX CAS (Contrast Adaptive Sharpening) + Dehalo
+          this.programs.cas = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;
+            uniform vec2 uTexel;
+            uniform float uCAS;
+
+            void main() {
+              vec4 c = texture(uTex, vUv);
+              if (uCAS <= 0.001) {
+                fragColor = c;
+                return;
+              }
+
+              float a = texture(uTex, vUv + vec2(-uTexel.x, -uTexel.y)).x;
+              float b = texture(uTex, vUv + vec2( 0.0,      -uTexel.y)).x;
+              float d = texture(uTex, vUv + vec2( uTexel.x, -uTexel.y)).x;
+              float e = texture(uTex, vUv + vec2(-uTexel.x,  0.0)).x;
+              float f = c.x;
+              float g = texture(uTex, vUv + vec2( uTexel.x,  0.0)).x;
+              float h = texture(uTex, vUv + vec2(-uTexel.x,  uTexel.y)).x;
+              float i = texture(uTex, vUv + vec2( 0.0,       uTexel.y)).x;
+              float j = texture(uTex, vUv + vec2( uTexel.x,  uTexel.y)).x;
+
+              // Soft min and max (cross + full box blend)
+              float mn1 = min(min(b, e), min(f, min(g, i)));
+              float mn2 = min(mn1, min(min(a, d), min(h, j)));
+              float mn = (mn1 + mn2) * 0.5;
+
+              float mx1 = max(max(b, e), max(f, max(g, i)));
+              float mx2 = max(mx1, max(max(a, d), max(h, j)));
+              float mx = (mx1 + mx2) * 0.5;
+
+              float dMin = max(mn, 1e-5);
+              float dMax = max(1.0 - mx, 1e-5);
+              float amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 1e-5), 0.0, 1.0));
+
+              float peak = mix(-0.125, -0.205, uCAS);
+              float w = amp * peak * uCAS;
+
+              float rcpW = 1.0 / (1.0 + 4.0 * w);
+              float sharpY = clamp(((b + e + g + i) * w + f) * rcpW, mn1 * 0.985, mx1 * 1.015);
+
+              fragColor = vec4(clamp(sharpY, 0.0, 1.0), c.yzw);
+            }
+          `);
+
+          // PASS 7: Debanding + Clarity + Vibrance + YCbCr->RGB Final Mastering
+          this.programs.mastering = this._compileProgram(`#version 300 es
+            precision highp float;
+            in vec2 vUv;
+            out vec4 fragColor;
+            uniform sampler2D uTex;
+            uniform vec2 uTexel;
+            uniform vec2 uOutSize;
+            uniform float uDeband;
+            uniform float uClarity;
+            uniform float uVibrance;
+            ${YCBCR_GLSL}
+
+            // Interleaved Gradient Noise (Jimenez 2014) for invisible high-quality dithering
+            float ign(vec2 p) {
+              vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+              return fract(magic.z * fract(dot(p, magic.xy)));
+            }
+
+            void main() {
+              vec4 c = texture(uTex, vUv);
+              float y = c.x;
+              vec2 cbcr = c.yz;
+
+              // 1) Smart Debanding in smooth gradient regions
+              if (uDeband > 0.01) {
+                vec2 px = vUv * uOutSize;
+                float r1 = ign(px);
+                float r2 = ign(px + vec2(17.0, 31.0));
+                float angle = r1 * 6.2831853;
+                float radius = (0.5 + r2 * 2.5) * mix(1.5, 4.5, uDeband);
+                vec2 dir = vec2(cos(angle), sin(angle)) * uTexel * radius;
+
+                vec3 s1 = texture(uTex, vUv + dir).xyz;
+                vec3 s2 = texture(uTex, vUv - dir).xyz;
+                vec3 s3 = texture(uTex, vUv + vec2(-dir.y, dir.x) * 0.7).xyz;
+                vec3 s4 = texture(uTex, vUv - vec2(-dir.y, dir.x) * 0.7).xyz;
+                vec3 avg = (s1 + s2 + s3 + s4) * 0.25;
+
+                // Only smooth where local contrast is very small (gradient / flat area)
+                float maxDiff = max(
+                  max(abs(s1.x - y), abs(s2.x - y)),
+                  max(abs(s3.x - y), abs(s4.x - y))
+                );
+                float bandMask = 1.0 - smoothstep(0.010, 0.045, maxDiff);
+                y = mix(y, avg.x, bandMask * uDeband * 0.85);
+                cbcr = mix(cbcr, avg.yz, bandMask * uDeband * 0.75);
+
+                // Subtle 8-bit dither to prevent new banding
+                float dither = (ign(px) - 0.5) / 255.0 * uDeband * 0.9;
+                y = clamp(y + dither, 0.0, 1.0);
+              }
+
+              // 2) Clarity (Wide-radius micro-contrast)
+              if (uClarity > 0.005) {
+                vec2 d = uTexel * 5.0;
+                float wideAvg = (
+                  texture(uTex, vUv + vec2(-d.x, -d.y)).x +
+                  texture(uTex, vUv + vec2( d.x, -d.y)).x +
+                  texture(uTex, vUv + vec2(-d.x,  d.y)).x +
+                  texture(uTex, vUv + vec2( d.x,  d.y)).x +
+                  texture(uTex, vUv + vec2( 0.0,  d.y * 1.2)).x +
+                  texture(uTex, vUv + vec2( 0.0, -d.y * 1.2)).x +
+                  texture(uTex, vUv + vec2( d.x * 1.2, 0.0)).x +
+                  texture(uTex, vUv + vec2(-d.x * 1.2, 0.0)).x
+                ) * 0.125;
+                float diff = y - wideAvg;
+                // Midtone weight: preserve pure black and pure white
+                float midMask = 4.0 * y * (1.0 - y);
+                y = clamp(y + diff * (uClarity * 0.45) * midMask, 0.0, 1.0);
+              }
+
+              vec3 rgb = ycbcr2rgb(vec3(y, cbcr));
+
+              // 3) Vibrance (Intelligent saturation that protects already-saturated colors)
+              if (abs(uVibrance) > 0.005) {
+                float maxC = max(rgb.r, max(rgb.g, rgb.b));
+                float minC = min(rgb.r, min(rgb.g, rgb.b));
+                float sat = maxC - minC;
+                float avgC = (rgb.r + rgb.g + rgb.b) / 3.0;
+                float vibAmt = (uVibrance >= 0.0)
+                  ? uVibrance * (1.0 - sat * 0.85)
+                  : uVibrance;
+                rgb = clamp(mix(vec3(avgC), rgb, 1.0 + vibAmt * 0.9), 0.0, 1.0);
+              }
+
+              fragColor = vec4(rgb, clamp(c.a, 0.0, 1.0));
+            }
+          `);
+        }
+
+        /**
+         * Run full WebGL2 Super-Resolution Pipeline
+         * @param {HTMLCanvasElement} sourceCanvas
+         * @param {number} scale 1 | 2 | 3 | 4
+         * @param {object} params normalized [0..1]
+         * @param {HTMLCanvasElement} outCanvas
+         * @param {boolean} skipUpscaleIfAlreadyScaled (used for post-processing AI output)
+         */
+        process(sourceCanvas, scale, params, outCanvas, skipUpscaleIfAlreadyScaled = false) {
+          const gl = this.gl;
+          let srcW = sourceCanvas.width;
+          let srcH = sourceCanvas.height;
+
+          let targetW = skipUpscaleIfAlreadyScaled ? srcW : Math.round(srcW * scale);
+          let targetH = skipUpscaleIfAlreadyScaled ? srcH : Math.round(srcH * scale);
+
+          if (targetW > this.maxTexSize || targetH > this.maxTexSize) {
+            const ratio = Math.min(this.maxTexSize / targetW, this.maxTexSize / targetH);
+            targetW = Math.floor(targetW * ratio);
+            targetH = Math.floor(targetH * ratio);
+          }
+
+          this.canvas.width = targetW;
+          this.canvas.height = targetH;
+
+          const inputTex = this._createInputTexture(sourceCanvas);
+          const allocated = [];
+          const track = (f) => { allocated.push(f); return f; };
+
+          try {
+            // Pass 1: Preprocess (YCbCr + Bilateral Denoise + Deblock + Chroma Fix)
+            const fboPre = track(this._createFBO(srcW, srcH, true));
+            this._runPass("preprocess", fboPre, srcW, srcH, [inputTex.tex], {
+              uTexel: [1 / srcW, 1 / srcH],
+              uImgSize: [srcW, srcH],
+              uDenoise: params.denoise,
+              uDeblock: params.deblock,
+              uChroma: params.chroma
+            });
+
+            let currentFBO = fboPre;
+            let curW = srcW;
+            let curH = srcH;
+
+            if (!skipUpscaleIfAlreadyScaled) {
+              if (scale === 1) {
+                // 1x Enhancement: Tensor -> LineDeblur at native resolution
+                const fboTR = track(this._createFBO(curW, curH, false));
+                this._runPass("tensorRaw", fboTR, curW, curH, [currentFBO.tex], {
+                  uTexel: [1 / curW, 1 / curH]
+                });
+                const fboTE = track(this._createFBO(curW, curH, true));
+                this._runPass("tensorEigen", fboTE, curW, curH, [fboTR.tex], {
+                  uTexel: [1 / curW, 1 / curH]
+                });
+                const fboDeb = track(this._createFBO(curW, curH, true));
+                this._runPass("lineDeblur", fboDeb, curW, curH, [currentFBO.tex, fboTE.tex], {
+                  uTexel: [1 / curW, 1 / curH],
+                  uLineThin: params.lineThin,
+                  uDeblur: params.deblur
+                });
+                currentFBO = fboDeb;
+              } else {
+                // Progressive multi-step upscaling for maximum cleanliness:
+                // 2x -> [2x]
+                // 3x -> [3x]
+                // 4x -> [2x -> intermediate LineDeblur & Detail -> 2x]
+                const steps = (scale === 4)
+                  ? [
+                      { w: Math.min(this.maxTexSize, srcW * 2), h: Math.min(this.maxTexSize, srcH * 2), factor: 0.65 },
+                      { w: targetW, h: targetH, factor: 1.0 }
+                    ]
+                  : [{ w: targetW, h: targetH, factor: 1.0 }];
+
+                for (let s = 0; s < steps.length; s++) {
+                  const st = steps[s];
+
+                  // Pass 2A & 2B: Structure Tensor
+                  const fboTR = track(this._createFBO(curW, curH, false));
+                  this._runPass("tensorRaw", fboTR, curW, curH, [currentFBO.tex], {
+                    uTexel: [1 / curW, 1 / curH]
+                  });
+
+                  const fboTE = track(this._createFBO(curW, curH, true));
+                  this._runPass("tensorEigen", fboTE, curW, curH, [fboTR.tex], {
+                    uTexel: [1 / curW, 1 / curH]
+                  });
+
+                  // Pass 3: Line Thinning & Deblur
+                  const fboDeb = track(this._createFBO(curW, curH, true));
+                  this._runPass("lineDeblur", fboDeb, curW, curH, [currentFBO.tex, fboTE.tex], {
+                    uTexel: [1 / curW, 1 / curH],
+                    uLineThin: params.lineThin * st.factor,
+                    uDeblur: params.deblur * st.factor
+                  });
+
+                  // Recompute tensor on sharpened/cleaned image for crispest edge direction
+                  const fboTR2 = track(this._createFBO(curW, curH, false));
+                  this._runPass("tensorRaw", fboTR2, curW, curH, [fboDeb.tex], {
+                    uTexel: [1 / curW, 1 / curH]
+                  });
+                  const fboTE2 = track(this._createFBO(curW, curH, true));
+                  this._runPass("tensorEigen", fboTE2, curW, curH, [fboTR2.tex], {
+                    uTexel: [1 / curW, 1 / curH]
+                  });
+
+                  // Pass 4: Directional EEDI + Anti-Ringing Catmull-Rom Upscale
+                  const fboUp = track(this._createFBO(st.w, st.h, true));
+                  this._runPass("upscale", fboUp, st.w, st.h, [fboDeb.tex, fboTE2.tex], {
+                    uSrcSize: [curW, curH],
+                    uEEDI: params.eedi ? 1.0 : 0.0
+                  });
+
+                  currentFBO = fboUp;
+                  curW = st.w;
+                  curH = st.h;
+                }
+              }
+            } else {
+              // Post-processing AI upscaled image: apply gentle line sharpening if requested
+              if (params.lineThin > 0.01 || params.deblur > 0.01) {
+                const fboTR = track(this._createFBO(curW, curH, false));
+                this._runPass("tensorRaw", fboTR, curW, curH, [currentFBO.tex], {
+                  uTexel: [1 / curW, 1 / curH]
+                });
+                const fboTE = track(this._createFBO(curW, curH, true));
+                this._runPass("tensorEigen", fboTE, curW, curH, [fboTR.tex], {
+                  uTexel: [1 / curW, 1 / curH]
+                });
+                const fboDeb = track(this._createFBO(curW, curH, true));
+                this._runPass("lineDeblur", fboDeb, curW, curH, [currentFBO.tex, fboTE.tex], {
+                  uTexel: [1 / curW, 1 / curH],
+                  uLineThin: params.lineThin * 0.85,
+                  uDeblur: params.deblur * 0.85
+                });
+                currentFBO = fboDeb;
+              }
+            }
+
+            // Pass 5: Multi-Scale Residual Detail Reconstruction
+            const fboDetail = track(this._createFBO(curW, curH, true));
+            this._runPass("detail", fboDetail, curW, curH, [currentFBO.tex], {
+              uTexel: [1 / curW, 1 / curH],
+              uDetail: params.detail
+            });
+
+            // Pass 6: FidelityFX CAS
+            const fboCAS = track(this._createFBO(curW, curH, true));
+            this._runPass("cas", fboCAS, curW, curH, [fboDetail.tex], {
+              uTexel: [1 / curW, 1 / curH],
+              uCAS: params.cas
+            });
+
+            // Pass 7: Debanding + Clarity + Vibrance + RGB output to screen canvas
+            this._runPass("mastering", null, curW, curH, [fboCAS.tex], {
+              uTexel: [1 / curW, 1 / curH],
+              uOutSize: [curW, curH],
+              uDeband: params.deband,
+              uClarity: params.clarity,
+              uVibrance: params.vibrance
+            });
+
+            gl.finish();
+
+            // Copy to target 2D canvas
+            outCanvas.width = curW;
+            outCanvas.height = curH;
+            const ctx = outCanvas.getContext("2d");
+            ctx.clearRect(0, 0, curW, curH);
+            ctx.drawImage(this.canvas, 0, 0);
+          } finally {
+            gl.deleteTexture(inputTex.tex);
+            for (const f of allocated) this._deleteFBO(f);
+          }
+        }
+      }
+
+      /* =========================================================================
+       * 3. ON-DEMAND AI SUPER-RESOLUTION ENGINE (TensorFlow.js + UpscalerJS)
+       * ========================================================================= */
+      const scriptCache = new Map();
+      function loadScriptOnce(url) {
+        if (scriptCache.has(url)) return scriptCache.get(url);
+        const p = new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = url;
+          s.async = true;
+          s.crossOrigin = "anonymous";
+          s.onload = () => resolve();
+          s.onerror = () => {
+            scriptCache.delete(url);
+            reject(new Error("スクリプトの読み込みに失敗しました: " + url));
+          };
+          document.head.appendChild(s);
+        });
+        scriptCache.set(url, p);
+        return p;
+      }
+
+      const upscalerInstances = new Map();
+
+      async function ensureAILibraries(modelTier, modelScale) {
+        showProgress("AIエンジン準備中...", "TensorFlow.js & UpscalerJS を読み込み中...", 10, true);
+        if (!window.tf) {
+          await loadScriptOnce("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js");
+        }
+        try {
+          if (window.tf && tf.getBackend() !== "webgl") {
+            await tf.setBackend("webgl");
+          }
+          await tf.ready();
+        } catch (_) {}
+
+        showProgress("AIエンジン準備中...", `ESRGAN-${modelTier} (${modelScale}x) モデルを読み込み中...`, 28, true);
+
+        const pkg = modelTier === "thick" ? "esrgan-thick" : "esrgan-medium";
+        const modelUrl = `https://cdn.jsdelivr.net/npm/@upscalerjs/${pkg}@latest/dist/umd/${modelScale}x.min.js`;
+        await loadScriptOnce(modelUrl);
+
+        if (!window.Upscaler) {
+          await loadScriptOnce("https://cdn.jsdelivr.net/npm/upscaler@latest/dist/browser/umd/upscaler.min.js");
+        }
+
+        const globalName = (modelTier === "thick" ? "ESRGANThick" : "ESRGANMedium") + `${modelScale}x`;
+        const modelObj = window[globalName];
+        if (!modelObj) {
+          throw new Error(`AIモデルオブジェクト (${globalName}) が見つかりませんでした。`);
+        }
+
+        const key = `${modelTier}_${modelScale}`;
+        if (!upscalerInstances.has(key)) {
+          const instance = new window.Upscaler({ model: modelObj });
+          upscalerInstances.set(key, instance);
+        }
+        return upscalerInstances.get(key);
+      }
+
+      function upscaleAlphaChannel(srcCanvas, targetW, targetH) {
+        // Use WebGL2 engine's directional EEDI + Catmull-Rom or high-quality 2D canvas for alpha
+        const c = document.createElement("canvas");
+        c.width = targetW;
+        c.height = targetH;
+        const ctx = c.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(srcCanvas, 0, 0, targetW, targetH);
+        return c;
+      }
+
+      async function runAIUpscale(inputCanvas, modelTier, targetScale, signal) {
+        // ESRGAN models have 2x, 3x, 4x. For 1x (SSAA), run 2x then downsample cleanly.
+        const modelScale = targetScale === 1 ? 2 : targetScale;
+        const upscaler = await ensureAILibraries(modelTier, modelScale);
+
+        if (signal && signal.aborted) throw new DOMException("Aborted", "AbortError");
+
+        // Prepare opaque RGB canvas for AI (prevents black fringes on transparent PNGs)
+        const rgbCanvas = document.createElement("canvas");
+        rgbCanvas.width = inputCanvas.width;
+        rgbCanvas.height = inputCanvas.height;
+        const rctx = rgbCanvas.getContext("2d");
+        rctx.fillStyle = "#808080";
+        rctx.fillRect(0, 0, rgbCanvas.width, rgbCanvas.height);
+        rctx.drawImage(inputCanvas, 0, 0);
+
+        showProgress(
+          `AI超解像実行中 (ESRGAN-${modelTier === "thick" ? "Thick" : "Medium"} ${modelScale}x)`,
+          "タイル分割ニューラルネットワーク推論中...",
+          35,
+          true
+        );
+
+        const patchSize = modelTier === "thick" ? 48 : 64;
+        const padding = 6;
+
+        const outTensor = await upscaler.upscale(rgbCanvas, {
+          output: "tensor",
+          patchSize,
+          padding,
+          signal,
+          progress: (amount) => {
+            const pct = 35 + amount * 60;
+            showProgress(
+              `AI超解像実行中 (ESRGAN-${modelTier === "thick" ? "Thick" : "Medium"} ${modelScale}x)`,
+              `パッチ処理中... ${Math.round(amount * 100)}%`,
+              pct,
+              true
+            );
+          }
+        });
+
+        const aiCanvas = document.createElement("canvas");
+        try {
+          // Ensure integer 0..255 uint8 tensor for toPixels
+          const clamped = tf.tidy(() => outTensor.clipByValue(0, 255).div(255));
+          await tf.browser.toPixels(clamped, aiCanvas);
+          clamped.dispose();
+        } finally {
+          outTensor.dispose();
+        }
+
+        // If 1x SSAA requested, downsample 2x AI result back to 1x
+        let finalAiCanvas = aiCanvas;
+        if (targetScale === 1) {
+          finalAiCanvas = document.createElement("canvas");
+          finalAiCanvas.width = inputCanvas.width;
+          finalAiCanvas.height = inputCanvas.height;
+          const fctx = finalAiCanvas.getContext("2d");
+          fctx.imageSmoothingEnabled = true;
+          fctx.imageSmoothingQuality = "high";
+          fctx.drawImage(aiCanvas, 0, 0, finalAiCanvas.width, finalAiCanvas.height);
+        }
+
+        // Re-apply original alpha if source had transparency
+        if (state.hasAlpha) {
+          const alphaScaled = upscaleAlphaChannel(inputCanvas, finalAiCanvas.width, finalAiCanvas.height);
+          const actx = alphaScaled.getContext("2d");
+          const aData = actx.getImageData(0, 0, alphaScaled.width, alphaScaled.height);
+          const fctx = finalAiCanvas.getContext("2d");
+          const fData = fctx.getImageData(0, 0, finalAiCanvas.width, finalAiCanvas.height);
+          for (let i = 3; i < fData.data.length; i += 4) {
+            fData.data[i] = aData.data[i];
+          }
+          fctx.putImageData(fData, 0, 0);
+        }
+
+        return finalAiCanvas;
+      }
+
+      /* =========================================================================
+       * 4. PIPELINE ORCHESTRATION
+       * ========================================================================= */
+      let glEngine = null;
+      try {
+        glEngine = new WebGL2SuperResEngine();
+      } catch (err) {
+        alert("WebGL2初期化エラー: " + err.message);
+      }
+
+      function getNormalizedParams() {
+        return {
+          denoise: state.params.denoise / 100,
+          deblock: state.params.deblock / 100,
+          chroma: state.params.chroma / 100,
+          deband: state.params.deband / 100,
+          lineThin: state.params.lineThin / 100,
+          deblur: state.params.deblur / 100,
+          detail: state.params.detail / 100,
+          cas: state.params.cas / 100,
+          eedi: state.params.eedi,
+          clarity: state.params.clarity / 100,
+          vibrance: state.params.vibrance / 100,
+        };
+      }
+
+      async function executeEnhancement(forceRecomputeAI = false) {
+        if (!state.sourceCanvas || !glEngine) return;
+        if (state.isProcessing && state.abortController) {
+          state.abortController.abort();
+        }
+
+        const t0 = performance.now();
+        const norm = getNormalizedParams();
+        const engine = state.engine;
+        const scale = state.scale;
+
+        state.isProcessing = true;
+        el.btnProcess.disabled = true;
+
+        try {
+          if (engine === "webgl") {
+            setStatus("WebGL2 超解像を実行中...", true);
+            glEngine.process(state.sourceCanvas, scale, norm, el.afterCanvas, false);
+            const dt = Math.round(performance.now() - t0);
+            finishRender(dt, "WebGL2 極パイプライン");
+          } else {
+            const isHybrid = engine.startsWith("hybrid");
+            const tier = engine.endsWith("thick") ? "thick" : "medium";
+            const cacheKey = `${engine}_${scale}_${norm.denoise.toFixed(2)}_${norm.deblock.toFixed(2)}_${norm.chroma.toFixed(2)}`;
+
+            if (forceRecomputeAI || !state.aiBaseCanvas || state.aiCacheKey !== cacheKey) {
+              state.abortController = new AbortController();
+              setStatus(`AI超解像 (${tier.toUpperCase()}) 実行中...`, true);
+
+              // Hybrid Step 1: Clean up noise & artifacts at 1x using WebGL2 before feeding to AI!
+              let aiInput = state.sourceCanvas;
+              if (isHybrid) {
+                showProgress("ハイブリッド Step 1/3", "WebGL2で圧縮ノイズ・色滲みを事前除去中...", 8, true);
+                const preCanvas = document.createElement("canvas");
+                glEngine.process(state.sourceCanvas, 1, {
+                  ...norm,
+                  lineThin: 0,
+                  deblur: 0,
+                  detail: 0,
+                  cas: 0,
+                  deband: 0,
+                  clarity: 0,
+                  vibrance: 0
+                }, preCanvas, false);
+                aiInput = preCanvas;
+              }
+
+              // Step 2: AI ESRGAN
+              state.aiBaseCanvas = await runAIUpscale(aiInput, tier, scale, state.abortController.signal);
+              state.aiCacheKey = cacheKey;
+            }
+
+            // Step 3: WebGL2 Post-Mastering (or raw AI copy)
+            if (isHybrid) {
+              showProgress("ハイブリッド Step 3/3", "WebGL2で主線補正・CAS・色彩マスタリング中...", 97, false);
+              glEngine.process(state.aiBaseCanvas, 1, {
+                ...norm,
+                denoise: 0,
+                deblock: 0,
+                chroma: 0
+              }, el.afterCanvas, true);
+            } else {
+              // AI standalone still gets gentle CAS/clarity/vibrance/deband if user adjusted them
+              glEngine.process(state.aiBaseCanvas, 1, {
+                denoise: 0,
+                deblock: 0,
+                chroma: 0,
+                deband: norm.deband * 0.6,
+                lineThin: 0,
+                deblur: 0,
+                detail: norm.detail * 0.4,
+                cas: norm.cas * 0.5,
+                eedi: false,
+                clarity: norm.clarity,
+                vibrance: norm.vibrance
+              }, el.afterCanvas, true);
+            }
+
+            const dt = Math.round(performance.now() - t0);
+            finishRender(dt, isHybrid ? `Hybrid (${tier.toUpperCase()})` : `AI (${tier.toUpperCase()})`);
+          }
+        } catch (err) {
+          if (err.name === "AbortError") {
+            setStatus("処理が中断されました", false);
+          } else {
+            console.error(err);
+            setStatus("エラー: " + err.message, false);
+            alert("処理中にエラーが発生しました:\n" + err.message + "\n\n※オフライン環境では「WebGL2 極パイプライン」をご利用ください。");
+          }
+        } finally {
+          state.isProcessing = false;
+          state.abortController = null;
+          el.btnProcess.disabled = false;
+          hideProgress();
+        }
+      }
+
+      function finishRender(ms, engineLabel) {
+        const sw = state.sourceCanvas.width;
+        const sh = state.sourceCanvas.height;
+        const ow = el.afterCanvas.width;
+        const oh = el.afterCanvas.height;
+
+        el.dimInfo.textContent = `解像度: ${sw}×${sh} → ${ow}×${oh} (${state.scale}x)`;
+        el.perfInfo.textContent = `処理時間: ${ms}ms (${engineLabel})`;
+        setStatus("高画質化完了 — スライダーでリアルタイム微調整できます", false);
+        el.btnDownload.disabled = false;
+        updateCanvasTransforms();
+      }
+
+      // Debounced realtime update for WebGL2 & AI Post-Mastering
+      let sliderTimer = null;
+      function scheduleRealtimeUpdate(aiNeedsRecompute = false) {
+        if (!state.sourceCanvas) return;
+        clearTimeout(sliderTimer);
+        if (state.engine === "webgl") {
+          // WebGL2 runs in a few ms -> instant update!
+          sliderTimer = setTimeout(() => executeEnhancement(false), 16);
+        } else if (state.aiBaseCanvas && !aiNeedsRecompute) {
+          // Post-processing sliders on top of cached AI result -> instant update!
+          sliderTimer = setTimeout(() => executeEnhancement(false), 30);
+        }
+      }
+
+      /* =========================================================================
+       * 5. IMAGE LOADING & BUILT-IN TEST ILLUSTRATION GENERATOR
+       * ========================================================================= */
+      function loadImageFromSource(img, name = "image") {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+
+        const srcCanvas = document.createElement("canvas");
+        srcCanvas.width = w;
+        srcCanvas.height = h;
+        const sctx = srcCanvas.getContext("2d");
+        sctx.drawImage(img, 0, 0);
+
+        // Detect if image has actual transparency
+        const imgData = sctx.getImageData(0, 0, w, h).data;
+        let hasAlpha = false;
+        for (let i = 3; i < imgData.length; i += 4) {
+          if (imgData[i] < 250) {
+            hasAlpha = true;
+            break;
+          }
+        }
+
+        state.sourceImage = img;
+        state.sourceCanvas = srcCanvas;
+        state.hasAlpha = hasAlpha;
+        state.fileName = name.replace(/\.[^/.]+$/, "") || "image";
+        state.aiBaseCanvas = null;
+        state.aiCacheKey = "";
+
+        // Draw beforeCanvas
+        el.beforeCanvas.width = w;
+        el.beforeCanvas.height = h;
+        el.beforeCanvas.getContext("2d").drawImage(srcCanvas, 0, 0);
+
+        el.emptyDropzone.style.display = "none";
+        el.btnProcess.disabled = false;
+        updateViewVisibility();
+        fitZoomToViewport(w * state.scale, h * state.scale);
+        executeEnhancement(true);
+      }
+
+      function handleFile(file) {
+        if (!file || !file.type.startsWith("image/")) return;
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          loadImageFromSource(img, file.name);
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          alert("画像の読み込みに失敗しました。");
+        };
+        img.src = url;
+      }
+
+      function generateTestIllustration() {
+        // Create a challenging anime-style test image (360x270) with:
+        // smooth sky gradient, diagonal sharp lines, eye highlights, fine hair curves,
+        // and simulated mild JPEG compression blur/noise so improvements are dramatic!
+        const w = 360, h = 270;
+        const hi = document.createElement("canvas");
+        hi.width = w * 2;
+        hi.height = h * 2;
+        const c = hi.getContext("2d");
+        c.scale(2, 2);
+
+        // Sky gradient
+        const sky = c.createLinearGradient(0, 0, 0, h);
+        sky.addColorStop(0, "#1e295b");
+        sky.addColorStop(0.55, "#4f6bd9");
+        sky.addColorStop(1, "#f7a8c4");
+        c.fillStyle = sky;
+        c.fillRect(0, 0, w, h);
+
+        // Glowing moon / halo
+        const moon = c.createRadialGradient(275, 68, 6, 275, 68, 70);
+        moon.addColorStop(0, "rgba(255,250,220,1)");
+        moon.addColorStop(0.35, "rgba(255,230,190,0.65)");
+        moon.addColorStop(1, "rgba(255,200,220,0)");
+        c.fillStyle = moon;
+        c.beginPath();
+        c.arc(275, 68, 70, 0, Math.PI * 2);
+        c.fill();
+
+        // Stylized Anime Character Silhouette + Face + Hair + Diagonal Ribbon
+        // Hair back
+        c.fillStyle = "#2b2147";
+        c.strokeStyle = "#120c24";
+        c.lineWidth = 3.2;
+        c.beginPath();
+        c.moveTo(95, 270);
+        c.quadraticCurveTo(85, 110, 145, 70);
+        c.quadraticCurveTo(210, 45, 240, 115);
+        c.quadraticCurveTo(265, 195, 250, 270);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // Face & Neck
+        c.fillStyle = "#ffe5d6";
+        c.beginPath();
+        c.rect(153, 185, 34, 48);
+        c.fill();
+        c.beginPath();
+        c.moveTo(126, 122);
+        c.quadraticCurveTo(126, 194, 170, 200);
+        c.quadraticCurveTo(214, 194, 214, 122);
+        c.quadraticCurveTo(214, 78, 170, 78);
+        c.quadraticCurveTo(126, 78, 126, 122);
+        c.fill();
+        c.lineWidth = 2.6;
+        c.stroke();
+
+        // Cheek blush
+        c.fillStyle = "rgba(255, 115, 140, 0.35)";
+        c.beginPath();
+        c.ellipse(142, 162, 10, 5, 0, 0, Math.PI * 2);
+        c.ellipse(198, 162, 10, 5, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Anime Eyes
+        [147, 193].forEach((ex, idx) => {
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.ellipse(ex, 144, 11, 13, 0, 0, Math.PI * 2);
+          c.fill();
+          const iris = c.createLinearGradient(0, 131, 0, 157);
+          iris.addColorStop(0, "#1d4ed8");
+          iris.addColorStop(0.6, "#38bdf8");
+          iris.addColorStop(1, "#a5f3fc");
+          c.fillStyle = iris;
+          c.beginPath();
+          c.ellipse(ex + (idx === 0 ? 1 : -1), 145, 7.5, 10.5, 0, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = "#0f172a";
+          c.beginPath();
+          c.arc(ex + (idx === 0 ? 1 : -1), 145, 3.6, 0, Math.PI * 2);
+          c.fill();
+          // Eye catchlights
+          c.fillStyle = "#ffffff";
+          c.beginPath();
+          c.arc(ex - 2.5, 139, 2.5, 0, Math.PI * 2);
+          c.arc(ex + 3, 150, 1.3, 0, Math.PI * 2);
+          c.fill();
+          // Upper eyelash
+          c.strokeStyle = "#120c24";
+          c.lineWidth = 3.2;
+          c.beginPath();
+          c.arc(ex, 145, 12, Math.PI * 1.12, Math.PI * 1.88);
+          c.stroke();
+        });
+
+        // Mouth
+        c.strokeStyle = "#c0566b";
+        c.lineWidth = 1.8;
+        c.beginPath();
+        c.arc(170, 174, 5, 0.15 * Math.PI, 0.85 * Math.PI);
+        c.stroke();
+
+        // Sailor Collar & Red Diagonal Ribbon
+        c.fillStyle = "#f8fafc";
+        c.strokeStyle = "#1e293b";
+        c.lineWidth = 2.5;
+        c.beginPath();
+        c.moveTo(118, 222);
+        c.lineTo(170, 268);
+        c.lineTo(222, 222);
+        c.lineTo(240, 270);
+        c.lineTo(100, 270);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        c.fillStyle = "#ef4444";
+        c.beginPath();
+        c.moveTo(160, 228);
+        c.lineTo(180, 228);
+        c.lineTo(192, 270);
+        c.lineTo(148, 270);
+        c.closePath();
+        c.fill();
+        c.stroke();
+
+        // Hair Bangs with fine strands & highlight
+        c.fillStyle = "#3b2c63";
+        c.strokeStyle = "#120c24";
+        c.lineWidth = 2.4;
+        c.beginPath();
+        c.moveTo(114, 145);
+        c.quadraticCurveTo(112, 65, 170, 62);
+        c.quadraticCurveTo(228, 65, 226, 145);
+        c.quadraticCurveTo(212, 110, 198, 134);
+        c.quadraticCurveTo(188, 102, 173, 138);
+        c.quadraticCurveTo(160, 104, 146, 136);
+        c.quadraticCurveTo(132, 106, 114, 145);
+        c.fill();
+        c.stroke();
+
+        // Hair sheen
+        c.strokeStyle = "rgba(196, 181, 253, 0.7)";
+        c.lineWidth = 4;
+        c.beginPath();
+        c.arc(170, 116, 42, Math.PI * 1.18, Math.PI * 1.82);
+        c.stroke();
+
+        // Fine diagonal star sparkles
+        c.strokeStyle = "#fef08a";
+        c.lineWidth = 1.6;
+        [[56, 54], [84, 92], [312, 148]].forEach(([sx, sy]) => {
+          c.beginPath();
+          c.moveTo(sx - 8, sy); c.lineTo(sx + 8, sy);
+          c.moveTo(sx, sy - 8); c.lineTo(sx, sy + 8);
+          c.stroke();
+        });
+
+        // Downscale & compress slightly as JPEG to simulate real-world web anime image
+        const lo = document.createElement("canvas");
+        lo.width = w;
+        lo.height = h;
+        const lctx = lo.getContext("2d");
+        lctx.imageSmoothingEnabled = true;
+        lctx.imageSmoothingQuality = "medium";
+        lctx.drawImage(hi, 0, 0, w, h);
+
+        const jpegUrl = lo.toDataURL("image/jpeg", 0.72);
+        const img = new Image();
+        img.onload = () => loadImageFromSource(img, "sample_anime_test.jpg");
+        img.src = jpegUrl;
+      }
+
+      /* =========================================================================
+       * 6. VIEWPORT INTERACTION (ZOOM, PAN, SPLIT SWIPE)
+       * ========================================================================= */
+      function fitZoomToViewport(targetW, targetH) {
+        const rect = el.canvasStage.getBoundingClientRect();
+        if (!targetW || !targetH || !rect.width || !rect.height) return;
+        const pad = 40;
+        const z = Math.min((rect.width - pad) / targetW, (rect.height - pad) / targetH, 2.5);
+        state.zoom = Math.max(0.1, z);
+        state.panX = 0;
+        state.panY = 0;
+        updateCanvasTransforms();
+      }
+
+      function updateCanvasTransforms() {
+        const aw = el.afterCanvas.width || (state.sourceCanvas ? state.sourceCanvas.width * state.scale : 1);
+        const ah = el.afterCanvas.height || (state.sourceCanvas ? state.sourceCanvas.height * state.scale : 1);
+        const bw = el.beforeCanvas.width || 1;
+        const bh = el.beforeCanvas.height || 1;
+
+        // Display both canvases at the exact same physical output dimensions on screen
+        const displayScale = state.zoom;
+        const beforeScaleX = (aw / bw) * displayScale;
+        const beforeScaleY = (ah / bh) * displayScale;
+
+        el.beforeCanvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${beforeScaleX}, ${beforeScaleY})`;
+        el.afterCanvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${displayScale})`;
+        el.zoomLabel.textContent = Math.round(state.zoom * 100) + "%";
+
+        updateSplitClip();
+      }
+
+      function updateSplitClip() {
+        if (state.viewMode !== "split") {
+          el.afterLayer.style.clipPath = "none";
+          el.beforeLayer.style.clipPath = "none";
+          return;
+        }
+        const pct = (state.splitPos * 100).toFixed(3) + "%";
+        el.splitDivider.style.left = pct;
+        el.beforeLayer.style.clipPath = `inset(0 ${100 - state.splitPos * 100}% 0 0)`;
+        el.afterLayer.style.clipPath = `inset(0 0 0 ${pct})`;
+      }
+
+      function updateViewVisibility() {
+        const hasImg = Boolean(state.sourceCanvas);
+        el.beforeLayer.style.display = hasImg && (state.viewMode === "split" || state.viewMode === "before") ? "flex" : "none";
+        el.afterLayer.style.display = hasImg && (state.viewMode === "split" || state.viewMode === "after") ? "flex" : "none";
+        el.splitDivider.style.display = hasImg && state.viewMode === "split" ? "block" : "none";
+        el.labelBefore.style.display = hasImg && (state.viewMode === "split" || state.viewMode === "before") ? "block" : "none";
+        el.labelAfter.style.display = hasImg && (state.viewMode === "split" || state.viewMode === "after") ? "block" : "none";
+        updateSplitClip();
+      }
+
+      // Stage Pan & Zoom & Split Dragging
+      let dragMode = null; // "pan" | "split"
+      let dragStartX = 0, dragStartY = 0, startPanX = 0, startPanY = 0;
+
+      el.splitDivider.addEventListener("pointerdown", (e) => {
+        e.stopPropagation();
+        dragMode = "split";
+        el.splitDivider.setPointerCapture(e.pointerId);
+      });
+
+      el.canvasStage.addEventListener("pointerdown", (e) => {
+        if (!state.sourceCanvas) return;
+        if (e.target === el.splitDivider || el.splitDivider.contains(e.target)) return;
+        dragMode = "pan";
+        dragStartX = e.clientX;
+        dragStartY = e.clientY;
+        startPanX = state.panX;
+        startPanY = state.panY;
+        el.canvasStage.setPointerCapture(e.pointerId);
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (!dragMode) return;
+        if (dragMode === "split") {
+          const rect = el.canvasStage.getBoundingClientRect();
+          state.splitPos = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+          updateSplitClip();
+        } else if (dragMode === "pan") {
+          state.panX = startPanX + (e.clientX - dragStartX);
+          state.panY = startPanY + (e.clientY - dragStartY);
+          updateCanvasTransforms();
+        }
+      });
+
+      window.addEventListener("pointerup", () => {
+        dragMode = null;
+      });
+
+      el.canvasStage.addEventListener("wheel", (e) => {
+        if (!state.sourceCanvas) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        state.zoom = Math.max(0.08, Math.min(12, state.zoom * factor));
+        updateCanvasTransforms();
+      }, { passive: false });
+
+      /* =========================================================================
+       * 7. UI EVENT BINDINGS
+       * ========================================================================= */
+      // File Open / Drag & Drop / Paste
+      el.btnOpenFile.onclick = () => el.fileInput.click();
+      el.btnDropSelect.onclick = () => el.fileInput.click();
+      el.fileInput.onchange = (e) => {
+        if (e.target.files[0]) handleFile(e.target.files[0]);
+        e.target.value = "";
+      };
+
+      el.btnSample.onclick = generateTestIllustration;
+      el.btnDropSample.onclick = generateTestIllustration;
+
+      ["dragenter", "dragover"].forEach((evt) => {
+        el.canvasStage.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.canvasStage.classList.add("dragover");
+        });
+      });
+      ["dragleave", "drop"].forEach((evt) => {
+        el.canvasStage.addEventListener(evt, (e) => {
+          e.preventDefault();
+          el.canvasStage.classList.remove("dragover");
+        });
+      });
+      el.canvasStage.addEventListener("drop", (e) => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file) handleFile(file);
+      });
+
+      window.addEventListener("paste", (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            handleFile(item.getAsFile());
+            break;
+          }
+        }
+      });
+
+      // View mode buttons
+      document.querySelectorAll("[data-view]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-view]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.viewMode = btn.dataset.view;
+          updateViewVisibility();
+        });
+      });
+
+      // Zoom buttons
+      document.getElementById("btnZoomIn").onclick = () => {
+        state.zoom = Math.min(12, state.zoom * 1.25);
+        updateCanvasTransforms();
+      };
+      document.getElementById("btnZoomOut").onclick = () => {
+        state.zoom = Math.max(0.08, state.zoom / 1.25);
+        updateCanvasTransforms();
+      };
+      document.getElementById("btnZoom100").onclick = () => {
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        updateCanvasTransforms();
+      };
+      document.getElementById("btnZoom200").onclick = () => {
+        state.zoom = 2;
+        state.panX = 0;
+        state.panY = 0;
+        updateCanvasTransforms();
+      };
+      document.getElementById("btnZoomFit").onclick = () => {
+        if (!state.sourceCanvas) return;
+        fitZoomToViewport(el.afterCanvas.width, el.afterCanvas.height);
+      };
+
+      el.chkBeforePixel.onchange = () => {
+        el.beforeCanvas.classList.toggle("pixelated", el.chkBeforePixel.checked);
+      };
+
+      // Scale buttons
+      document.querySelectorAll("[data-scale]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-scale]").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.scale = Number(btn.dataset.scale);
+          el.scaleTargetLabel.textContent = state.scale === 1 ? "1x (等倍高画質化)" : state.scale + "x";
+          state.aiBaseCanvas = null;
+          if (state.sourceCanvas) {
+            if (state.engine === "webgl") {
+              fitZoomToViewport(state.sourceCanvas.width * state.scale, state.sourceCanvas.height * state.scale);
+            }
+            executeEnhancement(true);
+          }
+        });
+      });
+
+      // Engine select
+      const ENGINE_HINTS = {
+        webgl: "<strong>WebGL2 極パイプライン</strong>：YCbCrクロマ修復・構造テンソル方向性補間・ライン細線化・2段階超解像・FidelityFX CAS を GPU で瞬時に実行します。",
+        hybrid_med: "<strong>ハイブリッド極</strong>：WebGL2で事前ノイズ除去 → AI (ESRGAN-Medium) で精細復元 → WebGL2で主線補正・CAS・色彩マスタリングを実行するバランス最強モードです。",
+        hybrid_thick: "<strong>ハイブリッド最高峰</strong>：最高精度の ESRGAN-Thick を組み合わせた究極画質モードです（処理に数秒〜数十秒かかります）。",
+        ai_med: "<strong>AI単体 (ESRGAN-Medium)</strong>：ディープラーニングモデルを直接適用します。",
+        ai_thick: "<strong>AI単体 (ESRGAN-Thick)</strong>：大容量ディープラーニングモデルを直接適用します（高精度・低速）。"
+      };
+
+      el.engineSelect.onchange = () => {
+        state.engine = el.engineSelect.value;
+        el.engineHint.innerHTML = ENGINE_HINTS[state.engine] || "";
+        state.aiBaseCanvas = null;
+        if (state.sourceCanvas) executeEnhancement(true);
+      };
+
+      // Sync sliders <-> state
+      const SLIDER_MAP = [
+        { key: "denoise", rng: el.rngDenoise, val: el.valDenoise, suffix: "%", aiPre: true },
+        { key: "deblock", rng: el.rngDeblock, val: el.valDeblock, suffix: "%", aiPre: true },
+        { key: "chroma",  rng: el.rngChroma,  val: el.valChroma,  suffix: "%", aiPre: true },
+        { key: "deband",  rng: el.rngDeband,  val: el.valDeband,  suffix: "%", aiPre: false },
+        { key: "lineThin",rng: el.rngLineThin,val: el.valLineThin,suffix: "%", aiPre: false },
+        { key: "deblur",  rng: el.rngDeblur,  val: el.valDeblur,  suffix: "%", aiPre: false },
+        { key: "detail",  rng: el.rngDetail,  val: el.valDetail,  suffix: "%", aiPre: false },
+        { key: "cas",     rng: el.rngCAS,     val: el.valCAS,     suffix: "%", aiPre: false },
+        { key: "clarity", rng: el.rngClarity, val: el.valClarity, suffix: "%", aiPre: false },
+        { key: "vibrance",rng: el.rngVibrance,val: el.valVibrance,suffix: "%", aiPre: false },
+      ];
+
+      function syncUIFromState() {
+        el.engineSelect.value = state.engine;
+        el.engineHint.innerHTML = ENGINE_HINTS[state.engine] || "";
+        for (const item of SLIDER_MAP) {
+          const v = state.params[item.key];
+          item.rng.value = v;
+          item.val.textContent = (v > 0 && item.key === "vibrance" ? "+" : "") + v + item.suffix;
+        }
+        el.chkEEDI.checked = state.params.eedi;
+      }
+
+      for (const item of SLIDER_MAP) {
+        item.rng.addEventListener("input", () => {
+          const v = Number(item.rng.value);
+          state.params[item.key] = v;
+          item.val.textContent = (v > 0 && item.key === "vibrance" ? "+" : "") + v + item.suffix;
+          // Clear preset active highlight on manual tweak
+          document.querySelectorAll(".preset-btn").forEach((b) => b.classList.remove("active"));
+          scheduleRealtimeUpdate(item.aiPre);
+        });
+      }
+
+      el.chkEEDI.addEventListener("change", () => {
+        state.params.eedi = el.chkEEDI.checked;
+        scheduleRealtimeUpdate(false);
+      });
+
+      // Presets
+      function applyPreset(name) {
+        const p = PRESETS[name];
+        if (!p) return;
+        document.querySelectorAll(".preset-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.preset === name);
+        });
+        const prevEngine = state.engine;
+        state.engine = p.engine;
+        state.params = {
+          denoise: p.denoise,
+          deblock: p.deblock,
+          chroma: p.chroma,
+          deband: p.deband,
+          lineThin: p.lineThin,
+          deblur: p.deblur,
+          detail: p.detail,
+          cas: p.cas,
+          eedi: p.eedi,
+          clarity: p.clarity,
+          vibrance: p.vibrance,
+        };
+        syncUIFromState();
+        if (prevEngine !== state.engine) state.aiBaseCanvas = null;
+        if (state.sourceCanvas) executeEnhancement(true);
+      }
+
+      document.querySelectorAll(".preset-btn").forEach((btn) => {
+        btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+      });
+
+      el.btnResetParams.onclick = () => applyPreset("anime");
+      el.btnProcess.onclick = () => executeEnhancement(true);
+      el.btnCancelAI.onclick = () => {
+        if (state.abortController) state.abortController.abort();
+      };
+
+      // Download
+      el.btnDownload.onclick = () => {
+        if (!el.afterCanvas.width) return;
+        const mime = el.exportFormat.value;
+        const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+        const quality = mime === "image/png" ? 1.0 : 0.95;
+
+        // If JPEG selected and image has alpha, composite over white
+        let targetCanvas = el.afterCanvas;
+        if (mime === "image/jpeg" && state.hasAlpha) {
+          targetCanvas = document.createElement("canvas");
+          targetCanvas.width = el.afterCanvas.width;
+          targetCanvas.height = el.afterCanvas.height;
+          const ctx = targetCanvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+          ctx.drawImage(el.afterCanvas, 0, 0);
+        }
+
+        targetCanvas.toBlob((blob) => {
+          if (!blob) return;
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `${state.fileName}_ultra_${state.scale}x.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+        }, mime, quality);
+      };
+
+      // Window resize keeps fit responsive
+      window.addEventListener("resize", () => {
+        updateCanvasTransforms();
+      });
+
+      syncUIFromState();
+    })();
+  </script>
+</body>
+</html>
